@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { api } from '../services/api';
+import { mockAuth } from '../services/mockAuth';
 
 interface User {
   id: string;
@@ -17,69 +17,41 @@ interface AuthContextType {
   logout: () => void;
 }
 
-interface AuthResponse {
-  success: boolean;
-  user: User;
-  token: string;
-}
-
-interface MeResponse {
-  success: boolean;
-  user: User;
-}
-
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Check for existing token on mount
+  // Check for existing session on mount
   useEffect(() => {
     const checkAuth = async () => {
-      const token = api.getToken();
-      if (token) {
-        try {
-          const response = await api.get<MeResponse>('/api/auth/me');
-          setUser(response.user);
-        } catch {
-          api.setToken(null);
+      try {
+        const session = await mockAuth.getCurrentUser();
+        if (session) {
+          setUser(session.user);
         }
+      } catch {
+        // No valid session
       }
       setIsLoading(false);
     };
 
     checkAuth();
-
-    // Set up unauthorized handler
-    api.setOnUnauthorized(() => {
-      setUser(null);
-    });
   }, []);
 
   const login = async (email: string, password: string) => {
-    const response = await api.post<AuthResponse>('/api/auth/login', {
-      email,
-      password,
-    });
-
-    api.setToken(response.token);
+    const response = await mockAuth.login(email, password);
     setUser(response.user);
   };
 
   const register = async (email: string, password: string, nome: string) => {
-    const response = await api.post<AuthResponse>('/api/auth/register', {
-      email,
-      password,
-      nome,
-    });
-
-    api.setToken(response.token);
+    const response = await mockAuth.register(email, password, nome);
     setUser(response.user);
   };
 
   const logout = () => {
-    api.setToken(null);
+    mockAuth.logout();
     setUser(null);
   };
 
